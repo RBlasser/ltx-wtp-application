@@ -35,6 +35,15 @@
       outline: 3px solid #008ecb;
       outline-offset: 2px;
     }
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background-color: rgba(9, 53, 94, 0.55);
+      backdrop-filter: blur(3px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -56,7 +65,14 @@
       </div>
 
       <div class="flex items-center gap-3 text-xs shrink-0">
-        <div class="text-right">
+        <button
+          type="button"
+          onclick="openWelcomeModal()"
+          class="text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/25 text-sky-100 px-3 py-1.5 rounded-lg transition"
+        >
+          ¿De qué trata?
+        </button>
+        <div class="text-right hidden sm:block">
           <div id="headerUserLabel" class="font-semibold text-white">Evaluador Institucional</div>
           <div id="headerRoleLabel" class="text-sky-300 text-[11px]">Sesión Confidencial</div>
         </div>
@@ -696,6 +712,7 @@
       await loadAndRenderComplementaryServices();
       recalcIntrinsicValue();
       updateStepperUI();
+      initWelcomeModal();
     });
 
     function selectValueTab(tabName) {
@@ -1101,6 +1118,117 @@
       maxUnlockedStep = 1;
       goToStep(1);
     }
+
+    const WELCOME_SEEN_KEY = "wtp_welcome_seen";
+
+    function openWelcomeModal() {
+      const welcomeDialog = document.getElementById("welcomeDialog");
+      if (welcomeDialog && !welcomeDialog.open) {
+        welcomeDialog.showModal();
+      }
+    }
+
+    function initWelcomeModal() {
+      const welcomeDialog = document.getElementById("welcomeDialog");
+      if (!welcomeDialog) return;
+
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        const isOutside = (e, dialog) => {
+          const r = dialog.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        welcomeDialog.addEventListener("pointerdown", (e) => {
+          pressedOutside = isOutside(e, welcomeDialog);
+        });
+        welcomeDialog.addEventListener("pointerup", (e) => {
+          if (pressedOutside && isOutside(e, welcomeDialog)) {
+            welcomeDialog.close("backdrop");
+          }
+        });
+      }
+
+      welcomeDialog.addEventListener("close", () => {
+        welcomeDialog.returnValue = "";
+        try {
+          sessionStorage.setItem(WELCOME_SEEN_KEY, "1");
+        } catch (_) {}
+      });
+
+      let seen = false;
+      try {
+        seen = sessionStorage.getItem(WELCOME_SEEN_KEY) === "1";
+      } catch (_) {}
+      if (!seen) {
+        openWelcomeModal();
+      }
+    }
   </script>
+
+  <!-- POP-UP NATIVO DE BIENVENIDA -->
+  <dialog
+    id="welcomeDialog"
+    closedby="any"
+    aria-labelledby="welcomeDialogTitle"
+    class="m-auto w-[92%] max-w-lg rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl text-slate-800"
+  >
+    <div class="bg-[#094174] text-white px-6 py-4 flex items-start justify-between gap-4">
+      <div>
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+          Latinex Data Hub · Consulta Institucional
+        </span>
+        <h1 id="welcomeDialogTitle" class="text-lg font-bold leading-snug mt-0.5">
+          ¿De qué trata esta consulta? (4 min)
+        </h1>
+      </div>
+      <form method="dialog">
+        <button
+          type="submit"
+          value="close"
+          aria-label="Cerrar mensaje de bienvenida"
+          class="text-sky-200 hover:text-white hover:bg-white/10 rounded-lg w-8 h-8 flex items-center justify-center text-base font-bold transition"
+        >
+          ✕
+        </button>
+      </form>
+    </div>
+
+    <div class="p-6 space-y-4 text-xs leading-relaxed">
+      <div class="space-y-3">
+        <div class="flex items-start gap-3">
+          <span class="w-6 h-6 rounded-full bg-sky-100 text-[#094174] font-bold flex items-center justify-center shrink-0">1</span>
+          <div>
+            <strong class="text-[#094174]">El servicio:</strong> Latinex Data Hub entrega automáticamente precios de cierre, boletas y datos de bonos de Latinex a sus sistemas, sin descargas manuales ni PDFs.
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3">
+          <span class="w-6 h-6 rounded-full bg-sky-100 text-[#094174] font-bold flex items-center justify-center shrink-0">2</span>
+          <div>
+            <strong class="text-[#094174]">Su aporte:</strong> Ayudarnos a definir una tarifa justa, alineada con el ahorro de tiempo real que genera en su institución.
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3">
+          <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center shrink-0">3</span>
+          <div>
+            <strong class="text-[#094174]">Confidencialidad:</strong> Sus respuestas se analizan de forma agregada y <strong>no implican compromiso de compra</strong>.
+          </div>
+        </div>
+      </div>
+
+      <form method="dialog" class="pt-2 flex items-center justify-between gap-3 border-t border-slate-100">
+        <span class="text-[11px] text-slate-400">Presione Esc o haga clic fuera para cerrar</span>
+        <button
+          type="submit"
+          value="start"
+          autofocus
+          class="bg-[#094174] hover:bg-[#008ECB] text-white px-5 py-2.5 rounded-lg text-xs font-semibold shadow transition"
+        >
+          Entendido, comenzar →
+        </button>
+      </form>
+    </div>
+  </dialog>
 </body>
 </html>
