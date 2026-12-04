@@ -228,7 +228,7 @@ def admin_delete_service(
 def admin_export_csv(_: None = Depends(auth.require_admin_session)) -> StreamingResponse:
     rows = db.list_survey_responses()
     buf = io.StringIO()
-    writer = csv.writer(buf)
+    writer = csv.writer(buf, delimiter=";", lineterminator="\r\n")
     writer.writerow(
         [
             "ID",
@@ -252,7 +252,7 @@ def admin_export_csv(_: None = Depends(auth.require_admin_session)) -> Streaming
     )
     for r in rows:
         selected_services = r.get("selectedServices") or []
-        services_label = "; ".join(
+        services_label = " | ".join(
             f"{s.get('code', s.get('id', ''))}: {s.get('name', '')}"
             for s in selected_services
         )
@@ -272,14 +272,14 @@ def admin_export_csv(_: None = Depends(auth.require_admin_session)) -> Streaming
                 r["nmsCheap"],
                 r["nmsExpensive"],
                 services_label,
-                "; ".join(r.get("priorityDatasets") or []),
+                " | ".join(r.get("priorityDatasets") or []),
                 r.get("qualitativeNotes") or "",
                 r["submittedAt"],
             ]
         )
-    buf.seek(0)
+    csv_bytes = buf.getvalue().encode("latin-1", errors="replace")
     return StreamingResponse(
-        iter([buf.getvalue()]),
-        media_type="text/csv; charset=utf-8",
+        iter([csv_bytes]),
+        media_type="text/csv; charset=latin-1",
         headers={"Content-Disposition": 'attachment; filename="latinex_wtp_respuestas.csv"'},
     )
