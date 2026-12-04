@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Latinex Data Hub — Consola de Inteligencia Tarifaria (Admin)</title>
+  <title>Latinex Data Hub: Consola de Inteligencia Tarifaria (Admin)</title>
   <link rel="icon" type="image/png" href="./src/assets/logolatinex.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -24,7 +24,7 @@
     <div class="max-w-7xl mx-auto px-6 h-[110px] flex items-center justify-between">
       <div class="flex items-center gap-7">
         <a href="/" class="flex items-center gap-3 select-none">
-          <img src="./src/assets/logolatinex-header.png" alt="Latinex — Bolsa Latinoamericana de Valores" class="h-[72px] w-auto object-contain block" />
+          <img src="./src/assets/logolatinex-header.png" alt="Latinex: Bolsa Latinoamericana de Valores" class="h-[72px] w-auto object-contain block" />
           <span class="text-xs font-medium text-sky-300 border-l border-sky-400/30 pl-3">Data Hub · Admin</span>
         </a>
       </div>
@@ -151,7 +151,7 @@
             <option value="Proveedor">Proveedores Financieros / Otros</option>
           </select>
           <span class="bg-[#EAF1F6] text-[#094174] font-semibold px-3 py-1.5 rounded-lg border border-sky-200">
-            Rango de Precios Aceptables (RAP): <span id="lblRapRange" class="font-bold">$0 – $0 / mes</span>
+            Rango de Precios Aceptables (RAP): <span id="lblRapRange" class="font-bold">$0 a $0 / mes</span>
           </span>
         </div>
         <div class="flex items-center gap-2">
@@ -252,7 +252,7 @@
             </p>
           </div>
           <div class="bg-[#EAF1F6] border-l-4 border-[#008ECB] rounded-r px-3.5 py-2.5 text-[11px] text-slate-700 leading-relaxed">
-            <strong class="text-[#094174]">Interpretación de Adopción (A / E) — Modelo Newton-Miller-Smith (NMS):</strong>
+            <strong class="text-[#094174]">Interpretación de Adopción (A / E), Modelo Newton-Miller-Smith (NMS):</strong>
             <strong>A</strong> indica la intención de contratación a 90 días a la <em>Tarifa Atractiva</em> y <strong>E</strong> a la <em>Tarifa Elevada</em> (escala 1 a 5).
             Pesos de probabilidad: <span class="font-mono font-semibold">5 = Definitivamente SÍ (70%)</span> · <span class="font-mono font-semibold">4 = Probablemente SÍ (50%)</span> · <span class="font-mono font-semibold">3 = Indeciso (30%)</span> · <span class="font-mono font-semibold">2 = Probablemente NO (10%)</span> · <span class="font-mono font-semibold">1 = Definitivamente NO (0%)</span>.
             Ej.: <span class="font-mono font-bold text-[#094174]">5 / 3</span> refleja alta adopción en tarifa atractiva y adopción moderada en tarifa elevada.
@@ -271,9 +271,7 @@
                 <th class="py-2.5 px-3 text-right">Elevada</th>
                 <th class="py-2.5 px-3 text-right">Prohibitiva</th>
                 <th class="py-2.5 px-3 text-center" title="Probabilidad de contratación a 90 días en Tarifa Atractiva (A) / Tarifa Elevada (E), escala 1 a 5">Adopción (A / E)</th>
-                <th class="py-2.5 px-3 text-center">Pipeline API</th>
-                <th class="py-2.5 px-3 text-center">Dashboard Marca</th>
-                <th class="py-2.5 px-3 text-center">Kit / SDK</th>
+                <th class="py-2.5 px-3">Servicios Complementarios</th>
                 <th class="py-2.5 px-3">Datasets / Notas</th>
               </tr>
             </thead>
@@ -508,6 +506,26 @@
       return surveyResponses.filter(r => (r.segment || "").includes(seg));
     }
 
+    function renderSelectedServices(r) {
+      const items = (r.selectedServices && r.selectedServices.length)
+        ? r.selectedServices
+        : (r.selectedServiceIds || []).map(sid => {
+            const found = catalogServices.find(x => x.id === sid);
+            return found ? found : { id: sid, code: sid, name: sid };
+          });
+
+      if (!items.length) {
+        return '<span class="text-slate-400">Ninguno</span>';
+      }
+
+      return `<div class="flex flex-wrap gap-1">${items.map(s => {
+        const code = escapeHtml(s.code || s.id || "");
+        const name = escapeHtml(s.name || "");
+        const title = name ? `${code}: ${name}` : code;
+        return `<span title="${title}" class="inline-block px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#094174] font-medium">${code}${name && name !== code ? `: ${name}` : ""}</span>`;
+      }).join("")}</div>`;
+    }
+
     function renderSuperAdminDashboard() {
       const filtered = getFilteredResponses();
       const N = filtered.length;
@@ -517,7 +535,7 @@
         ["kpiPmc", "kpiOpp", "kpiIpp", "kpiPme", "kpiNmsOptPrice"].forEach(id => {
           document.getElementById(id).textContent = "$0 / mes";
         });
-        document.getElementById("lblRapRange").textContent = "$0 – $0 / mes";
+        document.getElementById("lblRapRange").textContent = "$0 a $0 / mes";
         document.getElementById("kpiNmsOptMrr").textContent = "Ingreso Mensual Estimado: $0 / mes";
         document.getElementById("lblCapPrice").textContent = "0";
         document.getElementById("lblCapAnnual").textContent = "0";
@@ -571,7 +589,7 @@
       document.getElementById("kpiOpp").textContent = `$${opp} / mes`;
       document.getElementById("kpiIpp").textContent = `$${ipp} / mes`;
       document.getElementById("kpiPme").textContent = `$${pme} / mes`;
-      document.getElementById("lblRapRange").textContent = `$${pmc} – $${pme} / mes`;
+      document.getElementById("lblRapRange").textContent = `$${pmc} a $${pme} / mes`;
       document.getElementById("kpiNmsOptPrice").textContent = `$${grid[maxIdx]} / mes`;
       document.getElementById("kpiNmsOptMrr").textContent = `Ingreso Mensual Estimado: $${mrrCurve[maxIdx].toLocaleString("en-US")} / mes`;
 
@@ -635,9 +653,7 @@
           <td class="py-2 px-3 text-right font-mono font-semibold text-amber-700">$${r.expensive}</td>
           <td class="py-2 px-3 text-right font-mono text-rose-700">$${r.tooExpensive}</td>
           <td class="py-2 px-3 text-center font-mono">${r.nmsCheap} / ${r.nmsExpensive}</td>
-          <td class="py-2 px-3 text-center">${r.s3 ? '<span class="text-emerald-700 font-bold">Sí</span>' : '<span class="text-slate-400">No</span>'}</td>
-          <td class="py-2 px-3 text-center">${r.tablero ? '<span class="text-emerald-700 font-bold">Sí</span>' : '<span class="text-slate-400">No</span>'}</td>
-          <td class="py-2 px-3 text-center">${r.sdk ? '<span class="text-emerald-700 font-bold">Sí</span>' : '<span class="text-slate-400">No</span>'}</td>
+          <td class="py-2 px-3 text-[11px] max-w-xs">${renderSelectedServices(r)}</td>
           <td class="py-2 px-3 text-[11px] text-slate-600 max-w-xs">
             ${(r.priorityDatasets && r.priorityDatasets.length) ? `<div class="font-semibold text-[#094174]">${escapeHtml(r.priorityDatasets.join(", "))}</div>` : ''}
             ${r.qualitativeNotes ? `<div class="text-slate-500 italic mt-0.5">${escapeHtml(r.qualitativeNotes)}</div>` : ''}

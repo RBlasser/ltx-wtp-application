@@ -244,15 +244,18 @@ def admin_export_csv(_: None = Depends(auth.require_admin_session)) -> Streaming
             "Prohibitiva",
             "Prob_Atractiva",
             "Prob_Elevada",
-            "Conector_S3",
-            "Tablero_Marca",
-            "Kit_SDK",
+            "Servicios_Complementarios",
             "Datasets_Prioritarios",
             "Notas_Cualitativas",
             "Fecha_Envio",
         ]
     )
     for r in rows:
+        selected_services = r.get("selectedServices") or []
+        services_label = "; ".join(
+            f"{s.get('code', s.get('id', ''))}: {s.get('name', '')}"
+            for s in selected_services
+        )
         writer.writerow(
             [
                 r["id"],
@@ -268,9 +271,7 @@ def admin_export_csv(_: None = Depends(auth.require_admin_session)) -> Streaming
                 r["tooExpensive"],
                 r["nmsCheap"],
                 r["nmsExpensive"],
-                r["s3"],
-                r["tablero"],
-                r["sdk"],
+                services_label,
                 "; ".join(r.get("priorityDatasets") or []),
                 r.get("qualitativeNotes") or "",
                 r["submittedAt"],

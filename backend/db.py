@@ -54,22 +54,56 @@ def insert_survey_response(payload: dict[str, Any]) -> dict[str, Any]:
     selected_ids = payload.get("selectedServiceIds") or []
     priority_datasets = payload.get("priorityDatasets") or []
     role_category = payload.get("roleCategory") or ""
-    services_json = json.dumps(
-        {
-            "s3": bool(payload["s3"]) or ("srv_aws_s3_hechos_relevantes" in selected_ids),
-            "tablero": bool(payload["tablero"]) or ("srv_whitelabel_terminal" in selected_ids),
-            "sdk": bool(payload["sdk"])
-            or ("srv_api_client_sdk" in selected_ids)
-            or ("srv_quickstart_integration" in selected_ids),
-            "selected_ids": selected_ids,
-            "priority_datasets": priority_datasets,
-            "role_category": role_category,
-        }
-    )
 
     with _get_pool().connection() as conn:
         with conn.transaction():
             with conn.cursor(row_factory=dict_row) as cur:
+                selected_services: list[dict[str, Any]] = []
+                if selected_ids:
+                    cur.execute(
+                        """
+                        SELECT
+                            service_id,
+                            service_code,
+                            service_name,
+                            setup_fee_usd,
+                            monthly_fee_usd
+                        FROM wtp_complementary_services_catalog
+                        WHERE service_id = ANY(%s)
+                        ORDER BY created_at ASC, service_code ASC
+                        """,
+                        (selected_ids,),
+                    )
+                    by_id = {
+                        row["service_id"]: {
+                            "id": row["service_id"],
+                            "code": row["service_code"],
+                            "name": row["service_name"],
+                            "setupFeeUsd": float(row["setup_fee_usd"]),
+                            "monthlyFeeUsd": float(row["monthly_fee_usd"]),
+                        }
+                        for row in cur.fetchall()
+                    }
+                    selected_services = [by_id[sid] for sid in selected_ids if sid in by_id]
+
+                services_json = json.dumps(
+                    {
+                        "s3": bool(payload.get("s3", False)) or ("srv_aws_s3_hechos_relevantes" in selected_ids),
+                        "tablero": bool(payload.get("tablero", False))
+                        or ("srv_whitelabel_terminal" in selected_ids)
+                        or ("srv_wl_01" in selected_ids),
+                        "sdk": bool(payload.get("sdk", False))
+                        or ("srv_api_client_sdk" in selected_ids)
+                        or ("srv_quickstart_integration" in selected_ids)
+                        or ("srv_cmp_01" in selected_ids)
+                        or ("srv_sow_01" in selected_ids),
+                        "selected_ids": selected_ids,
+                        "selected_services": selected_services,
+                        "priority_datasets": priority_datasets,
+                        "role_category": role_category,
+                    }
+                )
+
                 cur.execute(
                     """
                     INSERT INTO wtp_survey_sessions (
@@ -173,10 +207,40 @@ def list_survey_responses() -> list[dict[str, Any]]:
                 """
             )
             rows = cur.fetchall()
+            cur.execute(
+                """
+                SELECT
+                    service_id,
+                    service_code,
+                    service_name,
+                    setup_fee_usd,
+                    monthly_fee_usd
+                FROM wtp_complementary_services_catalog
+                """
+            )
+            catalog_by_id = {
+                row["service_id"]: {
+                    "id": row["service_id"],
+                    "code": row["service_code"],
+                    "name": row["service_name"],
+                    "setupFeeUsd": float(row["setup_fee_usd"]),
+                    "monthlyFeeUsd": float(row["monthly_fee_usd"]),
+                }
+                for row in cur.fetchall()
+            }
 
     result: list[dict[str, Any]] = []
     for r in rows:
         services = r["selected_complementary_services"] or {}
+        selected_ids = services.get("selected_ids", [])
+        selected_services = services.get("selected_services")
+        if selected_services is None:
+            selected_services = [
+                catalog_by_id[sid]
+                if sid in catalog_by_id
+                else {"id": sid, "code": sid, "name": sid, "setupFeeUsd": 0.0, "monthlyFeeUsd": 0.0}
+                for sid in selected_ids
+            ]
         result.append(
             {
                 "id": r["response_id"],
@@ -194,7 +258,8 @@ def list_survey_responses() -> list[dict[str, Any]]:
                 "s3": bool(services.get("s3", False)),
                 "tablero": bool(services.get("tablero", False)),
                 "sdk": bool(services.get("sdk", False)),
-                "selectedServiceIds": services.get("selected_ids", []),
+                "selectedServiceIds": selected_ids,
+                "selectedServices": selected_services,
                 "priorityDatasets": services.get("priority_datasets", []),
                 "roleCategory": services.get("role_category", ""),
                 "qualitativeNotes": r["qualitative_notes"] or "",
